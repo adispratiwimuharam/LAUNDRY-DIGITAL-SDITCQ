@@ -3,8 +3,8 @@ dotenv.config();
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import { z } from 'zod';
 import {
   buildWhatsAppMessage,
@@ -236,7 +236,7 @@ const importStudentsSchema = z.object({
     .max(2000, 'Maksimal 2000 siswa per impor.'),
 });
 
-async function bootstrapServer() {
+export function createApiApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '5mb' }));
@@ -1651,10 +1651,23 @@ async function bootstrapServer() {
     }
   });
 
+  // Fallback JSON untuk endpoint /api yang tidak ditemukan
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint API tidak ditemukan.' });
+  });
+
+  return app;
+}
+
+const app = createApiApp();
+export default app;
+
+async function bootstrapServer() {
   // ========================================================================
-  // VITE DEV MIDDLEWARE / STATIC PROD SERVING
+  // VITE DEV MIDDLEWARE / STATIC PROD SERVING (Standalone Server Only)
   // ========================================================================
   if (process.env.NODE_ENV !== 'production') {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1673,7 +1686,16 @@ async function bootstrapServer() {
   });
 }
 
-bootstrapServer().catch((err) => {
-  console.error('Gagal menjalankan server:', err);
-  process.exit(1);
-});
+const isVercelRuntime = Boolean(process.env.VERCEL);
+const currentFilePath = fileURLToPath(import.meta.url);
+const isDirectRun =
+  !isVercelRuntime &&
+  typeof process.argv[1] === 'string' &&
+  path.resolve(process.argv[1]) === currentFilePath;
+
+if (isDirectRun) {
+  bootstrapServer().catch((err) => {
+    console.error('Gagal menjalankan server:', err);
+    process.exit(1);
+  });
+}

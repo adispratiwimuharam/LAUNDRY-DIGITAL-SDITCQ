@@ -5,7 +5,20 @@ const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSessionSecret(): string {
   const fromEnv = (process.env.SESSION_SECRET || '').trim();
-  return fromEnv.length >= 16 ? fromEnv : EPHEMERAL_SECRET;
+  if (fromEnv.length >= 16) return fromEnv;
+
+  // Fallback deterministik untuk serverless (Vercel) agar sesi tidak putus antar cold start
+  const stableSeed =
+    (process.env.DATABASE_URL || '').trim() ||
+    (process.env.GAS_WEB_APP_URL || '').trim() ||
+    (process.env.ADMIN_PASSWORD || '').trim();
+  if (stableSeed) {
+    return crypto
+      .createHash('sha256')
+      .update(`sdit-cahaya-qurani-laundry-session-v1:${stableSeed}`)
+      .digest('hex');
+  }
+  return EPHEMERAL_SECRET;
 }
 
 export function hashSecret(raw: string): string {
@@ -35,62 +48,74 @@ export function timingSafeStringEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-interface StoredSession {
-  user: SessionUser;
-  expiresAt: number;
+interface TokenPayload {
+  u: SessionUser;
+  exp: number;
+  jti: string;
 }
 
-const activeSessions = new Map<string, StoredSession>();
+const revokedTokenIds = new Map<string, number>();
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 jam
 
-function signTokenId(tokenId: string): string {
+function signPayload(payloadB64: string): string {
   return crypto
     .createHmac('sha256', getSessionSecret())
-    .update(tokenId)
+    .update(payloadB64)
     .digest('base64url');
 }
 
 export function createSession(user: SessionUser): { token: string; expiresAt: number } {
-  const tokenId = crypto.randomBytes(32).toString('base64url');
-  const sig = signTokenId(tokenId);
   const expiresAt = Date.now() + SESSION_TTL_MS;
-  activeSessions.set(tokenId, { user, expiresAt });
-  cleanupExpiredSessions();
-  return { token: `${tokenId}.${sig}`, expiresAt };
+  const jti = crypto.randomBytes(12).toString('base64url');
+  const payload: TokenPayload = { u: user, exp: expiresAt, jti };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sig = signPayload(payloadB64);
+  cleanupRevokedTokens();
+  return { token: `${payloadB64}.${sig}`, expiresAt };
 }
 
 export function verifySessionToken(bearerToken: string | undefined): SessionUser | null {
   if (!bearerToken) return null;
   const parts = bearerToken.split('.');
   if (parts.length !== 2) return null;
-  const [tokenId, sig] = parts;
-  if (!tokenId || !sig) return null;
+  const [payloadB64, sig] = parts;
+  if (!payloadB64 || !sig) return null;
 
-  const expectedSig = signTokenId(tokenId);
+  const expectedSig = signPayload(payloadB64);
   if (!timingSafeStringEqual(sig, expectedSig)) return null;
 
-  const session = activeSessions.get(tokenId);
-  if (!session) return null;
-  if (session.expiresAt < Date.now()) {
-    activeSessions.delete(tokenId);
+  let payload: TokenPayload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as TokenPayload;
+  } catch {
     return null;
   }
-  return session.user;
+  if (!payload || !payload.u || typeof payload.exp !== 'number') return null;
+  if (payload.exp < Date.now()) return null;
+  if (payload.jti && revokedTokenIds.has(payload.jti)) return null;
+
+  return payload.u;
 }
 
 export function revokeSessionToken(bearerToken: string | undefined): void {
   if (!bearerToken) return;
-  const [tokenId] = bearerToken.split('.');
-  if (tokenId) {
-    activeSessions.delete(tokenId);
+  const parts = bearerToken.split('.');
+  if (parts.length !== 2) return;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as TokenPayload;
+    if (payload?.jti && typeof payload.exp === 'number') {
+      revokedTokenIds.set(payload.jti, payload.exp);
+    }
+  } catch {
+    // abaikan token tidak valid
   }
 }
 
-function cleanupExpiredSessions(): void {
+function cleanupRevokedTokens(): void {
   const now = Date.now();
-  for (const [id, sess] of activeSessions.entries()) {
-    if (sess.expiresAt < now) {
-      activeSessions.delete(id);
+  for (const [jti, exp] of revokedTokenIds.entries()) {
+    if (exp < now) {
+      revokedTokenIds.delete(jti);
     }
   }
 }

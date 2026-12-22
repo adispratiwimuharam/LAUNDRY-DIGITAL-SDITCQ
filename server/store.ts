@@ -13,7 +13,9 @@ import { generateId, validateGoogleAppsScriptUrl } from './security.ts';
 
 export { getNeonConfig, initNeonTables, testNeonConnection };
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.resolve('/tmp', 'laundry-data')
+  : path.resolve(process.cwd(), 'data');
 const LOCAL_DB_PATH = path.resolve(DATA_DIR, 'laundry_db.json');
 
 function createEmptyState(): SheetsDatabaseState {
