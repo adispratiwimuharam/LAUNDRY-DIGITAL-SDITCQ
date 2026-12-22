@@ -2,7 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_CLASSES, DEFAULT_SETTINGS } from '../src/shared/constants.ts';
 import type { ActivityLogRecord, SheetsDatabaseState, UserRole } from '../src/shared/types.ts';
+import {
+  getNeonConfig,
+  initNeonTables,
+  readNeonState,
+  testNeonConnection,
+  writeNeonState,
+} from './neon.ts';
 import { generateId, validateGoogleAppsScriptUrl } from './security.ts';
+
+export { getNeonConfig, initNeonTables, testNeonConnection };
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const LOCAL_DB_PATH = path.resolve(DATA_DIR, 'laundry_db.json');
@@ -200,8 +209,13 @@ let mutationQueue: Promise<unknown> = Promise.resolve();
 
 export async function readDatabase(): Promise<{
   state: SheetsDatabaseState;
-  storageMode: 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
+  storageMode: 'NEON_POSTGRES' | 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
 }> {
+  const neon = getNeonConfig();
+  if (neon.configured) {
+    const state = await readNeonState();
+    return { state, storageMode: 'NEON_POSTGRES' };
+  }
   const gas = getGasConfig();
   if (gas.configured) {
     const resp = await callGasApi<{ ok: boolean; data: Partial<SheetsDatabaseState> }>(
@@ -223,6 +237,13 @@ export function mutateDatabase<T>(
   mutator: (state: SheetsDatabaseState) => T | Promise<T>
 ): Promise<T> {
   const job = mutationQueue.then(async () => {
+    const neon = getNeonConfig();
+    if (neon.configured) {
+      const state = await readNeonState();
+      const result = await mutator(state);
+      await writeNeonState(state);
+      return result;
+    }
     const gas = getGasConfig();
     if (gas.configured) {
       const resp = await callGasApi<{ ok: boolean; data: Partial<SheetsDatabaseState> }>(
@@ -279,5 +300,21 @@ export async function pushLocalToGoogleSheets(): Promise<{
   return {
     ok: true,
     message: 'Seluruh data berhasil disinkronkan ke Google Sheets.',
+  };
+}
+
+export async function pushLocalToNeon(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
+  const neon = getNeonConfig();
+  if (!neon.configured) {
+    throw new Error('DATABASE_URL belum dikonfigurasi pada environment server.');
+  }
+  const local = readLocalState();
+  await writeNeonState(local);
+  return {
+    ok: true,
+    message: 'Seluruh data lokal berhasil disinkronkan ke Neon PostgreSQL.',
   };
 }

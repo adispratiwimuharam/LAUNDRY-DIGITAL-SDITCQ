@@ -42,11 +42,16 @@ import {
 import {
   appendActivity,
   getGasConfig,
+  getNeonConfig,
+  initNeonTables,
   mutateDatabase,
   pushLocalToGoogleSheets,
+  pushLocalToNeon,
   readDatabase,
   testGasConnection,
+  testNeonConnection,
 } from './server/store.ts';
+import { getNeonSchemaSql } from './server/neon.ts';
 
 interface AuthedRequest extends Request {
   user?: SessionUser;
@@ -252,10 +257,12 @@ async function bootstrapServer() {
       const { state, storageMode } = await readDatabase();
       const envAdmin = getEnvAdminCredentials();
       const gas = getGasConfig();
+      const neon = getNeonConfig();
       const payload: AuthStatusInfo = {
         adminConfigured: envAdmin.configured || state.DATA_ADMIN.length > 0,
         adminEnvManaged: envAdmin.configured,
         storageMode,
+        neonConnected: neon.configured,
         sheetsConnected: gas.configured,
         namaSekolah: state.PENGATURAN.namaSekolah,
         namaLayananLaundry: state.PENGATURAN.namaLayananLaundry,
@@ -1424,9 +1431,12 @@ async function bootstrapServer() {
     try {
       const { state, storageMode } = await readDatabase();
       const gas = getGasConfig();
+      const neon = getNeonConfig();
       res.json({
         pengaturan: state.PENGATURAN,
         storageMode,
+        neonConnected: neon.configured,
+        neonHostLabel: neon.hostLabel,
         sheetsConnected: gas.configured,
         gasSecretConfigured: Boolean(gas.secret),
         aktivitas: state.RIWAYAT_AKTIVITAS.slice(0, 60),
@@ -1503,6 +1513,69 @@ async function bootstrapServer() {
       res.status(400).json({
         ok: false,
         message: err instanceof Error ? err.message : 'Sinkronisasi Google Sheets gagal.',
+      });
+    }
+  });
+
+  app.get('/api/admin/neon-schema', requireAuth('ADMIN'), (_req, res) => {
+    try {
+      const content = getNeonSchemaSql();
+      res.json({ filename: 'neon_schema.sql', content });
+    } catch {
+      res.status(404).json({ error: 'File skema SQL Neon tidak ditemukan.' });
+    }
+  });
+
+  app.post('/api/admin/settings/test-neon', requireAuth('ADMIN'), async (_req, res) => {
+    try {
+      const result = await testNeonConnection();
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Gagal menghubungkan ke Neon PostgreSQL.',
+      });
+    }
+  });
+
+  app.post('/api/admin/settings/init-neon', requireAuth('ADMIN'), async (req: AuthedRequest, res) => {
+    try {
+      const result = await initNeonTables();
+      await mutateDatabase((state) => {
+        appendActivity(
+          state,
+          req.user?.nama || 'Admin',
+          'ADMIN',
+          'INIT_NEON_SCHEMA',
+          'Inisialisasi tabel dan 13 kelas pada database Neon PostgreSQL.'
+        );
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Gagal menginisialisasi tabel Neon.',
+      });
+    }
+  });
+
+  app.post('/api/admin/settings/sync-neon', requireAuth('ADMIN'), async (req: AuthedRequest, res) => {
+    try {
+      const result = await pushLocalToNeon();
+      await mutateDatabase((state) => {
+        appendActivity(
+          state,
+          req.user?.nama || 'Admin',
+          'ADMIN',
+          'SYNC_NEON',
+          'Sinkronisasi data lokal ke Neon PostgreSQL dijalankan.'
+        );
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Sinkronisasi ke Neon PostgreSQL gagal.',
       });
     }
   });

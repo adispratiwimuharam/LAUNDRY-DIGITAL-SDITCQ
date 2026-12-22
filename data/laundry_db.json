@@ -93,7 +93,17 @@
     }
   ],
   "DATA_SISWA": [],
-  "DATA_ADMIN": [],
+  "DATA_ADMIN": [
+    {
+      "id": "ADM-MXYHYFR6-273C6ABF",
+      "nama": "bu adis",
+      "email": "adispratiwimuharam@gmail.com",
+      "passwordHash": "a3fe6543a2f4235d2b149407d48b49ce:1a7dd09c96ed1e194ff9b020e2f7236754b7a51859b180ac5a131c93ccffe1895dec4ca958bcf29b957ebdd52039481717b950cb173efbdedbcae1506c2a985e",
+      "jabatan": "Koordinator Laundry",
+      "createdAt": "2026-12-22T09:23:57.377Z",
+      "updatedAt": "2026-12-22T09:23:57.377Z"
+    }
+  ],
   "TRANSAKSI_LAUNDRY": [],
   "PEMBAYARAN": [],
   "RIWAYAT_STATUS": [],
@@ -108,5 +118,14 @@
     "footerNota": "Terima kasih telah menggunakan layanan Laundry SDIT Cahaya Qurani.",
     "updatedAt": "2026-12-22T08:16:26.633Z"
   },
-  "RIWAYAT_AKTIVITAS": []
+  "RIWAYAT_AKTIVITAS": [
+    {
+      "id": "LOG-MXYHYFSZ-6F1D8B94",
+      "waktu": "2026-12-22T09:23:57.443Z",
+      "aktor": "bu adis",
+      "role": "ADMIN",
+      "aksi": "SETUP_ADMIN",
+      "detail": "Akun admin utama (adispratiwimuharam@gmail.com) dibuat."
+    }
+  ]
 }

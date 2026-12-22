@@ -283,7 +283,9 @@ export const api = {
   adminSettings: () =>
     request<{
       pengaturan: SystemSettings;
-      storageMode: 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
+      storageMode: 'NEON_POSTGRES' | 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
+      neonConnected: boolean;
+      neonHostLabel: string;
       sheetsConnected: boolean;
       gasSecretConfigured: boolean;
       aktivitas: ActivityLogRecord[];
@@ -304,6 +306,20 @@ export const api = {
     ),
   adminSyncGas: () =>
     request<{ ok: boolean; message: string }>('/api/admin/settings/sync-gas', {
+      method: 'POST',
+    }),
+  adminNeonSchema: () => request<{ filename: string; content: string }>('/api/admin/neon-schema'),
+  adminTestNeon: () =>
+    request<{ ok: boolean; databaseName?: string; tables?: string[]; message: string }>(
+      '/api/admin/settings/test-neon',
+      { method: 'POST' }
+    ),
+  adminInitNeon: () =>
+    request<{ ok: boolean; message: string }>('/api/admin/settings/init-neon', {
+      method: 'POST',
+    }),
+  adminSyncNeon: () =>
+    request<{ ok: boolean; message: string }>('/api/admin/settings/sync-neon', {
       method: 'POST',
     }),
 

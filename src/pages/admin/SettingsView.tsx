@@ -20,7 +20,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) {
-  const [tab, setTab] = useState<'SISTEM' | 'SHEETS' | 'LOG'>('SISTEM');
+  const [tab, setTab] = useState<'SISTEM' | 'NEON' | 'SHEETS' | 'LOG'>('SISTEM');
   const [form, setForm] = useState<Omit<SystemSettings, 'updatedAt'>>({
     namaSekolah: 'SDIT Cahaya Qurani',
     namaLayananLaundry: 'Laundry Digital SDIT Cahaya Qurani',
@@ -30,11 +30,21 @@ export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) 
     jenisLayananDefault: 'Cuci dan kering',
     footerNota: '',
   });
-  const [storageMode, setStorageMode] = useState<'GOOGLE_SHEETS' | 'LOCAL_SERVER'>('LOCAL_SERVER');
+  const [storageMode, setStorageMode] = useState<
+    'NEON_POSTGRES' | 'GOOGLE_SHEETS' | 'LOCAL_SERVER'
+  >('LOCAL_SERVER');
+  const [neonConnected, setNeonConnected] = useState(false);
+  const [neonHostLabel, setNeonHostLabel] = useState('');
   const [sheetsConnected, setSheetsConnected] = useState(false);
   const [gasSecretConfigured, setGasSecretConfigured] = useState(false);
   const [logs, setLogs] = useState<ActivityLogRecord[]>([]);
   const [saving, setSaving] = useState(false);
+
+  // Neon SQL viewer
+  const [neonSql, setNeonSql] = useState('');
+  const [copiedSql, setCopiedSql] = useState(false);
+  const [neonBusy, setNeonBusy] = useState<null | 'test' | 'init' | 'sync'>(null);
+  const [neonFeedback, setNeonFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
   // Apps Script code viewer
   const [gasScript, setGasScript] = useState('');
@@ -60,12 +70,18 @@ export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) 
           footerNota: res.pengaturan.footerNota,
         });
         setStorageMode(res.storageMode);
+        setNeonConnected(res.neonConnected);
+        setNeonHostLabel(res.neonHostLabel || '');
         setSheetsConnected(res.sheetsConnected);
         setGasSecretConfigured(res.gasSecretConfigured);
         setLogs(res.aktivitas);
 
-        const scriptRes = await api.adminGasScript();
-        setGasScript(scriptRes.content);
+        const [scriptRes, sqlRes] = await Promise.allSettled([
+          api.adminGasScript(),
+          api.adminNeonSchema(),
+        ]);
+        if (scriptRes.status === 'fulfilled') setGasScript(scriptRes.value.content);
+        if (sqlRes.status === 'fulfilled') setNeonSql(sqlRes.value.content);
       } catch (err) {
         onToast(err instanceof ApiError ? err.message : 'Gagal memuat pengaturan.', 'error');
       }
@@ -130,11 +146,44 @@ export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) 
     }
   };
 
+  const handleCopySql = async () => {
+    try {
+      await navigator.clipboard.writeText(neonSql);
+      setCopiedSql(true);
+      setTimeout(() => setCopiedSql(false), 2000);
+      onToast('Skema SQL Neon berhasil disalin.', 'info');
+    } catch {
+      onToast('Gagal menyalin otomatis. Gunakan tombol Unduh SQL.', 'error');
+    }
+  };
+
+  const handleNeonAction = async (kind: 'test' | 'init' | 'sync') => {
+    setNeonBusy(kind);
+    setNeonFeedback(null);
+    try {
+      const res =
+        kind === 'test'
+          ? await api.adminTestNeon()
+          : kind === 'init'
+          ? await api.adminInitNeon()
+          : await api.adminSyncNeon();
+      setNeonFeedback({ ok: res.ok, message: res.message });
+      onToast(res.message, res.ok ? 'success' : 'error');
+    } catch (err) {
+      const msg =
+        err instanceof ApiError ? err.message : 'Operasi database Neon gagal.';
+      setNeonFeedback({ ok: false, message: msg });
+      onToast(msg, 'error');
+    } finally {
+      setNeonBusy(null);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-view-enter">
       <PageHeader
         title="Pengaturan Sistem"
-        description="Atur tarif laundry per kg, identitas nota sekolah, integrasi Google Sheets, dan log aktivitas admin."
+        description="Atur tarif laundry per kg, identitas nota sekolah, integrasi Neon PostgreSQL / Google Sheets, dan log aktivitas admin."
       />
 
       <div className="flex flex-wrap gap-1 p-1 bg-slate-100 rounded-lg w-fit">
@@ -149,12 +198,21 @@ export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) 
         </button>
         <button
           type="button"
+          onClick={() => setTab('NEON')}
+          className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+            tab === 'NEON' ? 'bg-white text-[#0B1F4B] shadow-xs' : 'text-slate-600'
+          }`}
+        >
+          Neon PostgreSQL
+        </button>
+        <button
+          type="button"
           onClick={() => setTab('SHEETS')}
           className={`px-3.5 py-2 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
             tab === 'SHEETS' ? 'bg-white text-[#0B1F4B] shadow-xs' : 'text-slate-600'
           }`}
         >
-          Integrasi Google Sheets
+          Google Sheets
         </button>
         <button
           type="button"
@@ -166,6 +224,128 @@ export function SettingsView({ onSettingsUpdated, onToast }: SettingsViewProps) 
           Log Aktivitas Admin ({logs.length})
         </button>
       </div>
+
+      {tab === 'NEON' && (
+        <div className="space-y-6">
+          <Panel className="p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-lg bg-[#0B1F4B] text-[#FACC15] flex items-center justify-center shrink-0">
+                  <Database className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#0B1F4B]">
+                    Integrasi Neon Console (PostgreSQL)
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Mode penyimpanan aktif:{' '}
+                    <strong>
+                      {storageMode === 'NEON_POSTGRES'
+                        ? `Neon PostgreSQL${neonHostLabel ? ` (${neonHostLabel})` : ''}`
+                        : storageMode === 'GOOGLE_SHEETS'
+                        ? 'Google Sheets'
+                        : 'Server Lokal (Sementara)'}
+                    </strong>{' '}
+                    · Status DATABASE_URL:{' '}
+                    <strong>{neonConnected ? 'Terpasang' : 'Belum diisi'}</strong>
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={neonBusy !== null}
+                  onClick={() => handleNeonAction('test')}
+                  className="h-9 px-3.5 text-xs font-semibold text-[#0B1F4B] border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap disabled:opacity-60"
+                >
+                  {neonBusy === 'test' ? 'Menguji...' : 'Uji Koneksi'}
+                </button>
+                <button
+                  type="button"
+                  disabled={neonBusy !== null || !neonConnected}
+                  onClick={() => handleNeonAction('init')}
+                  className="h-9 px-3.5 text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-lg whitespace-nowrap disabled:opacity-50"
+                >
+                  {neonBusy === 'init' ? 'Membuat tabel...' : 'Inisialisasi Tabel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={neonBusy !== null || !neonConnected}
+                  onClick={() => handleNeonAction('sync')}
+                  className="h-9 px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1.5 whitespace-nowrap disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${neonBusy === 'sync' ? 'animate-spin' : ''}`} />
+                  Sinkronkan Data Lokal
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 bg-[#F5F7FB] border border-slate-200 rounded-lg text-xs text-slate-700 space-y-2 leading-relaxed">
+              <p className="font-bold text-[#0B1F4B]">Langkah Menghubungkan Neon Console:</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>Buat project PostgreSQL di <strong>Neon Console</strong> (<code>console.neon.tech</code>).</li>
+                <li>Salin <strong>Connection String</strong> (<code>postgresql://USER:PASSWORD@HOST/DB?sslmode=require</code>).</li>
+                <li>Masukkan ke menu <strong>Settings → Secrets</strong> dengan nama variabel <code>DATABASE_URL</code>, lalu restart aplikasi.</li>
+                <li>Klik tombol <strong>Inisialisasi Tabel</strong> di atas, atau tempel skema SQL di bawah ke <strong>Neon Console → SQL Editor</strong> lalu klik <strong>Run</strong>.</li>
+                <li>Opsional: klik <strong>Sinkronkan Data Lokal</strong> untuk memindahkan data siswa/transaksi yang sudah tercatat ke Neon.</li>
+              </ol>
+            </div>
+
+            {neonFeedback && (
+              <InlineAlert
+                type={neonFeedback.ok ? 'success' : 'error'}
+                message={neonFeedback.message}
+              />
+            )}
+
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                <code>DATABASE_URL</code> hanya dibaca di sisi server backend dengan query
+                berparameter dan koneksi SSL penuh.
+              </span>
+            </div>
+          </Panel>
+
+          <Panel className="overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-[#0B1F4B]">
+                  Skema SQL Neon (neon_schema.sql)
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Mencakup 9 tabel lengkap, constraint, indeks, 13 kelas resmi, dan tarif awal Rp8.000/kg.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopySql}
+                  className="h-8 px-3 text-xs font-semibold text-[#0B1F4B] border border-slate-300 rounded-md hover:bg-slate-50 flex items-center gap-1.5"
+                >
+                  {copiedSql ? (
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  {copiedSql ? 'Disalin' : 'Salin SQL'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadTextFile('neon_schema.sql', neonSql)}
+                  className="h-8 px-3 text-xs font-semibold text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-md flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Unduh SQL
+                </button>
+              </div>
+            </div>
+            <pre className="p-5 bg-[#06122C] text-slate-200 text-xs font-mono leading-relaxed overflow-auto max-h-96">
+              {neonSql || 'Memuat skema SQL Neon PostgreSQL...'}
+            </pre>
+          </Panel>
+        </div>
+      )}
 
       {tab === 'SISTEM' && (
         <Panel className="p-6 max-w-2xl">

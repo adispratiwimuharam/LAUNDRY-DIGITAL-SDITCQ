@@ -234,7 +234,11 @@ export function AuthPage({ authStatus, onAuthenticated, onStatusRefresh }: AuthP
           </div>
 
           <div className="relative z-10 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
-            <span>Penyimpanan Google Sheets</span>
+            <span>
+              {authStatus.neonConnected
+                ? 'Database Neon PostgreSQL'
+                : 'Penyimpanan Google Sheets'}
+            </span>
             <span aria-hidden="true">·</span>
             <span>WhatsApp Click to Chat</span>
             <span aria-hidden="true">·</span>
@@ -670,7 +674,11 @@ export function AuthPage({ authStatus, onAuthenticated, onStatusRefresh }: AuthP
               <span>
                 Basis data:{' '}
                 <strong className="text-[#0B1F4B]">
-                  {authStatus.sheetsConnected ? 'Google Sheets' : 'Server Lokal'}
+                  {authStatus.storageMode === 'NEON_POSTGRES'
+                    ? 'Neon PostgreSQL'
+                    : authStatus.sheetsConnected
+                    ? 'Google Sheets'
+                    : 'Server Lokal'}
                 </strong>
               </span>
               <span>Enkripsi kredensial aktif</span>

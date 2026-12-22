@@ -163,7 +163,8 @@ export interface ActivityLogRecord {
 export interface AuthStatusInfo {
   adminConfigured: boolean;
   adminEnvManaged: boolean;
-  storageMode: 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
+  storageMode: 'NEON_POSTGRES' | 'GOOGLE_SHEETS' | 'LOCAL_SERVER';
+  neonConnected: boolean;
   sheetsConnected: boolean;
   namaSekolah: string;
   namaLayananLaundry: string;
