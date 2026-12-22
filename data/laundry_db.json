@@ -1,0 +1,112 @@
+{
+  "DATA_KELAS": [
+    {
+      "id": "KLS-01",
+      "namaKelas": "Kelas 1 Al-Fatih",
+      "tingkat": 1,
+      "waliKelas": "",
+      "urutan": 1
+    },
+    {
+      "id": "KLS-02",
+      "namaKelas": "Kelas 1 An-Nur",
+      "tingkat": 1,
+      "waliKelas": "",
+      "urutan": 2
+    },
+    {
+      "id": "KLS-03",
+      "namaKelas": "Kelas 2 Al-Falah",
+      "tingkat": 2,
+      "waliKelas": "",
+      "urutan": 3
+    },
+    {
+      "id": "KLS-04",
+      "namaKelas": "Kelas 2 Ar-Rahman",
+      "tingkat": 2,
+      "waliKelas": "",
+      "urutan": 4
+    },
+    {
+      "id": "KLS-05",
+      "namaKelas": "Kelas 3 Al-Kautsar",
+      "tingkat": 3,
+      "waliKelas": "",
+      "urutan": 5
+    },
+    {
+      "id": "KLS-06",
+      "namaKelas": "Kelas 3 Al-Ikhlas",
+      "tingkat": 3,
+      "waliKelas": "",
+      "urutan": 6
+    },
+    {
+      "id": "KLS-07",
+      "namaKelas": "Kelas 4 Al-Azhar",
+      "tingkat": 4,
+      "waliKelas": "",
+      "urutan": 7
+    },
+    {
+      "id": "KLS-08",
+      "namaKelas": "Kelas 4 As-Salam",
+      "tingkat": 4,
+      "waliKelas": "",
+      "urutan": 8
+    },
+    {
+      "id": "KLS-09",
+      "namaKelas": "Kelas 5 Al-Hikmah",
+      "tingkat": 5,
+      "waliKelas": "",
+      "urutan": 9
+    },
+    {
+      "id": "KLS-10",
+      "namaKelas": "Kelas 5 Al-Bayan",
+      "tingkat": 5,
+      "waliKelas": "",
+      "urutan": 10
+    },
+    {
+      "id": "KLS-11",
+      "namaKelas": "Kelas 5 Al-Madinah",
+      "tingkat": 5,
+      "waliKelas": "",
+      "urutan": 11
+    },
+    {
+      "id": "KLS-12",
+      "namaKelas": "Kelas 6 Al-Aqsha",
+      "tingkat": 6,
+      "waliKelas": "",
+      "urutan": 12
+    },
+    {
+      "id": "KLS-13",
+      "namaKelas": "Kelas 6 Al-Furqan",
+      "tingkat": 6,
+      "waliKelas": "",
+      "urutan": 13
+    }
+  ],
+  "DATA_SISWA": [],
+  "DATA_ADMIN": [],
+  "TRANSAKSI_LAUNDRY": [],
+  "PEMBAYARAN": [],
+  "RIWAYAT_STATUS": [],
+  "RIWAYAT_NOTIFIKASI": [],
+  "PENGATURAN": {
+    "namaSekolah": "SDIT Cahaya Qurani",
+    "namaLayananLaundry": "Laundry Digital SDIT Cahaya Qurani",
+    "alamatSekolah": "Lingkungan Kampus SDIT Cahaya Qurani",
+    "nomorTeleponSekolah": "",
+    "tarifPerKg": 8000,
+    "jenisLayananDefault": "Cuci dan kering",
+    "footerNota": "Terima kasih telah menggunakan layanan Laundry SDIT Cahaya Qurani.",
+    "updatedAt": "2026-12-22T08:16:26.633Z"
+  },
+  "RIWAYAT_AKTIVITAS": []
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Laundry Digital SDIT Cahaya Qurani",
+  "description": "Sistem manajemen laundry internal sekolah berbasis web untuk SDIT Cahaya Qurani dengan pencatatan transaksi, pelacakan status cucian, cetak nota thermal/A4, WhatsApp Click to Chat, dan integrasi Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
